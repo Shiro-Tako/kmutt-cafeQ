@@ -2,7 +2,7 @@
 
 เริ่มจาก [README: ติดตั้งบน Windows](../README.md) สำหรับ clone branch `demo-version`, ติดตั้ง dependencies และตั้ง `MYSQLD_PATH` ให้ตรงกับเครื่องของคุณ โหมด launcher ไม่ต้องสร้าง `.env` หรือ import SQL ด้วยมือ
 
-โครงสร้างตามสไลด์อยู่ใน [presentation-schema.md](presentation-schema.md) ตาราง Customer, Staff, Menu, Order, OrderDetail และ Queue ซิงก์กับระบบเดิมใน transaction เดียว
+ดู [โครงสร้าง MySQL](presentation-schema.md) สำหรับตารางที่ใช้พรีเซนต์และการอัปเกรดฐานข้อมูลเดิม
 
 บน branch demo-version ใช้ MySQL Server ที่ติดตั้งในเครื่อง และแยกข้อมูลของแอปไว้ที่ `.local/mysql` พอร์ต 3307 หน้าเว็บและ API เปิดที่พอร์ต 3000 ข้อมูลจริงและรหัสผ่านอยู่ใน `.local/` ซึ่ง Git ignore ไว้
 

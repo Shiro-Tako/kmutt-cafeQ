@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { createConnection } from 'node:net';
 import mysql from '../backend/node_modules/mysql2/promise.js';
+import { applySchema } from '../backend/src/demo/applySchema.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const local = join(root, '.local');
@@ -110,10 +111,7 @@ try {
   }
   if (!connection) throw new Error('Could not connect to local MySQL. See .local/mysql.log.');
   await rm(initFile, { force: true });
-  for (const name of ['schema.sql', 'presentation.sql']) {
-    const schema = await readFile(join(root, 'database', name), 'utf8');
-    for (const statement of schema.split(';').map((entry) => entry.trim()).filter(Boolean)) await connection.query(statement);
-  }
+  await applySchema(connection);
   await connection.end();
   connection = null;
   const env = {

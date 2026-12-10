@@ -40,7 +40,7 @@ LEFT JOIN menu_items m ON m.cafe_id = c.id
 GROUP BY c.id, c.name;
 ```
 
-Expect five stores with twelve items each immediately after the reset. `orders`, `payments`, `Order`, `OrderDetail` and `Queue` should be empty until new orders are placed. Check the café filter and all menu categories in the browser. Each owner account opens its assigned café on the store side.
+Expect five stores with twelve items each immediately after the reset. `orders`, `order_items`, `payments` and `Queue` should be empty until new orders are placed. Check the café filter and all menu categories in the browser. Each owner account opens its assigned café on the store side.
 
 Run `node --test backend/test/campusSeed.test.js backend/test/demo.test.js` and `npm.cmd --prefix frontend run build` to check catalog generation, account preservation and the ordering/team regressions.
 

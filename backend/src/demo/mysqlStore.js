@@ -2,7 +2,7 @@ import { pool } from '../config/database.js';
 
 export const tables = [
   ['cafes', ['id', 'name', 'pickup_point']],
-  ['users', ['id', 'name', 'email', 'password_hash']],
+  ['users', ['id', 'name', 'email', 'password_hash', 'phone']],
   ['cafe_staff', ['user_id', 'cafe_id']],
   ['menu_items', ['id', 'cafe_id', 'name', 'category', 'description', 'price', 'image_url', 'is_active']],
   ['sessions', ['token_hash', 'user_id', 'expires_at']],
@@ -10,11 +10,7 @@ export const tables = [
   ['orders', ['id', 'user_id', 'cafe_id', 'pickup_point', 'status', 'subtotal', 'packaging_fee', 'total', 'created_at', 'customer_name']],
   ['order_items', ['order_id', 'menu_item_id', 'name', 'unit_price', 'quantity']],
   ['payments', ['order_id', 'user_id', 'confirmation_id', 'fingerprint', 'amount', 'method', 'status']],
-  ['Customer', ['customer_id', 'name', 'email', 'password_hash', 'phone']],
-  ['Staff', ['staff_id', 'name', 'email', 'password_hash', 'role']],
-  ['Menu', ['menu_id', 'cafe_id', 'name', 'category', 'description', 'price', 'image_url', 'available']],
-  ['Order', ['order_id', 'customer_id', 'cafe_id', 'pickup_point', 'status', 'subtotal', 'packaging_fee', 'total_price', 'order_date', 'customer_name']],
-  ['OrderDetail', ['order_id', 'menu_id', 'name', 'price', 'quantity']],
+  ['Staff', ['staff_id', 'role']],
   ['Queue', ['queue_id', 'order_id', 'cafe_id', 'queue_number', 'queue_date', 'status']],
   ['cafe_owners', ['cafe_id', 'user_id']],
   ['profile_photos', ['user_id', 'photo']],
@@ -23,7 +19,7 @@ export const tables = [
 export function rowsFrom(state) {
   return [
     state.cafes.map((r) => [r.cafeId, r.name, r.pickupPoint]),
-    state.users.map((r) => [r.userId, r.name, r.email, r.passwordHash]),
+    state.users.map((r) => [r.userId, r.name, r.email, r.passwordHash, r.phone ?? null]),
     state.users.flatMap((r) => r.staffCafeIds.map((id) => [r.userId, id])),
     state.menu.map((r) => [r.menuItemId, r.cafeId, r.name, r.category, r.description, r.price, r.imageUrl ?? null, Number(r.isActive)]),
     state.sessions.map((r) => [r.hash, r.userId, r.expires]),
@@ -31,11 +27,7 @@ export function rowsFrom(state) {
     state.orders.map((r) => [r.orderId, r.userId, r.cafeId, r.pickupPoint, r.status, r.subtotal, r.packagingFee, r.total, r.createdAt, r.customerName]),
     state.orders.flatMap((order) => order.items.map((r) => [order.orderId, r.menuItemId, r.name, r.unitPrice, r.quantity])),
     state.payments.map((r) => [r.orderId, r.userId, r.confirmationId, r.fingerprint, r.amount, r.method, r.status]),
-    state.users.map((r) => [r.userId, r.name, r.email, r.passwordHash, r.phone ?? null]),
-    state.users.filter((r) => r.staffCafeIds.length).map((r) => [r.userId, r.name, r.email, r.passwordHash, r.role ?? 'staff']),
-    state.menu.map((r) => [r.menuItemId, r.cafeId, r.name, r.category, r.description, r.price, r.imageUrl ?? null, Number(r.isActive)]),
-    state.orders.map((r) => [r.orderId, r.userId, r.cafeId, r.pickupPoint, r.status, r.subtotal, r.packagingFee, r.total, r.createdAt, r.customerName]),
-    state.orders.flatMap((order) => order.items.map((r) => [order.orderId, r.menuItemId, r.name, r.unitPrice, r.quantity])),
+    state.users.filter((r) => r.staffCafeIds.length).map((r) => [r.userId, r.role ?? 'staff']),
     state.orders.map((r) => [r.orderId, r.orderId, r.cafeId, r.queueNumber, r.queueDate, r.status]),
     state.cafes.filter((r) => r.ownerUserId).map((r) => [r.cafeId, r.ownerUserId]),
     state.users.filter((user) => user.photo).map((user) => [user.userId, user.photo]),
@@ -48,13 +40,13 @@ async function load(connection) {
     const [rows] = await connection.query('SELECT * FROM `' + name + '`');
     data.push(rows);
   }
-  const [cafes, users, staff, menu, sessions, favorites, orders, lines, payments, customers, staffAccounts, , , , queues] = data;
+  const [cafes, users, staff, menu, sessions, favorites, orders, lines, payments, staffAccounts, queues, owners, photos] = data;
   return {
-    cafes: cafes.map((r) => ({ cafeId: r.id, name: r.name, pickupPoint: r.pickup_point, ownerUserId: data[15].find((entry) => entry.cafe_id === r.id)?.user_id })),
+    cafes: cafes.map((r) => ({ cafeId: r.id, name: r.name, pickupPoint: r.pickup_point, ownerUserId: owners.find((entry) => entry.cafe_id === r.id)?.user_id })),
     users: users.map((r) => ({
       userId: r.id, name: r.name, email: r.email, passwordHash: r.password_hash,
-      photo: data[16].find((entry) => entry.user_id === r.id)?.photo ?? null,
-      phone: customers.find((entry) => entry.customer_id === r.id)?.phone ?? null,
+      photo: photos.find((entry) => entry.user_id === r.id)?.photo ?? null,
+      phone: r.phone,
       role: staffAccounts.find((entry) => entry.staff_id === r.id)?.role ?? 'customer',
       staffCafeIds: staff.filter((s) => s.user_id === r.id).map((s) => s.cafe_id),
     })),
@@ -84,7 +76,7 @@ export async function transactMysql(action, seed) {
     const result = await action(state);
     const after = rowsFrom(state);
     // ลบเฉพาะสิทธิ์ร้าน เซสชัน รายการโปรด และข้อมูลพนักงานที่ถูกถอนออก
-    const deletableKeys = [[2, 2], [4, 1], [5, 2], [10, 1]];
+    const deletableKeys = [[2, 2], [4, 1], [5, 2], [9, 1]];
     for (const [index, keyCount] of deletableKeys) {
       const [name, columns] = tables[index];
       for (const row of before[index]) {

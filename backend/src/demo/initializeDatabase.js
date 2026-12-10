@@ -1,13 +1,12 @@
-// อ่านไฟล์ SQL มาสร้างตาราง MySQL สำหรับแอปและชุดนำเสนอ
+// สร้างหรืออัปเกรดโครงสร้าง MySQL ของแอป
 import 'dotenv/config';
-import { readFile } from 'node:fs/promises';
 import { pool } from '../config/database.js';
+import { applySchema } from './applySchema.js';
+const connection = await pool.getConnection();
 try {
-  for (const name of ['schema.sql', 'presentation.sql']) {
-    const sql = await readFile(new URL('../../../database/' + name, import.meta.url), 'utf8');
-    for (const statement of sql.split(';').map((part) => part.trim()).filter(Boolean)) await pool.query(statement);
-  }
+  await applySchema(connection);
   console.log('CafeQ schema is ready.');
 } finally {
+  connection.release();
   await pool.end();
 }

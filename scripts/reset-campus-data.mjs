@@ -15,27 +15,28 @@ const backupDirectory = new URL('.local/backups/', root);
 await mkdir(backupDirectory, { recursive: true });
 const backupPath = new URL(`before-campus-reset-${new Date().toISOString().replace(/[:.]/g, '-')}.json`, backupDirectory);
 // Child tables first; foreign keys remain enabled throughout the transaction.
-const deleteOrder = ['Queue', 'OrderDetail', 'payments', 'order_items', 'Order', 'orders', 'favorites', 'sessions', 'cafe_owners', 'cafe_staff', 'Menu', 'menu_items', 'Staff', 'Customer', 'cafes', 'profile_photos', 'users'];
+const activeDeleteOrder = tables.map(([name]) => name).reverse();
 try {
   await connection.beginTransaction();
   // The running demo uses this same lock, so concurrent requests wait for the reset.
   await connection.query('SELECT initialized FROM app_lock WHERE id = 1 FOR UPDATE');
+  const [schemaTables] = await connection.query('SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()');
+  const exists = (name) => schemaTables.some((row) => row.name.toLowerCase() === name.toLowerCase());
+  const deleteOrder = [...['OrderDetail', 'Order', 'Menu', 'Customer'].filter(exists), ...activeDeleteOrder];
   const backup = { database: 'kmutt_cafeq', createdAt: new Date().toISOString(), tables: {} };
   for (const name of [...deleteOrder, 'app_lock']) {
     const [rows] = await connection.query('SELECT * FROM `' + name + '`');
     backup.tables[name] = rows;
   }
   await writeFile(backupPath, JSON.stringify(backup, null, 2), { flag: 'wx' });
-  const { users, Customer: customers, profile_photos: photos } = backup.tables;
+  const { users, profile_photos: photos } = backup.tables;
   const retained = users.filter((user) => !user.email.toLowerCase().endsWith('@example.test')).map((user) => ({
     userId: user.id, name: user.name, email: user.email, passwordHash: user.password_hash,
-    phone: customers.find((customer) => customer.customer_id === user.id)?.phone ?? null,
+    phone: user.phone ?? null,
     photo: photos.find((entry) => entry.user_id === user.id)?.photo,
   }));
   const state = createCampusState(config.accountPassword, retained);
   // Reuse the persistence adapter's column order and parameterized row conversion.
-  const [schemaTables] = await connection.query('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()');
-  if (!deleteOrder.every((name) => schemaTables.some((row) => row.TABLE_NAME.toLowerCase() === name.toLowerCase()))) throw new Error('Expected CafeQ tables are missing.');
   for (const name of deleteOrder) await connection.query('DELETE FROM `' + name + '`');
   const rows = rowsFrom(state);
   for (let index = 0; index < tables.length; index++) {

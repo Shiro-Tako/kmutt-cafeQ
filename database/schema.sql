@@ -4,7 +4,12 @@ CREATE TABLE IF NOT EXISTS cafes (
  id INT PRIMARY KEY, name VARCHAR(80) NOT NULL, pickup_point VARCHAR(160) NOT NULL
 );
 CREATE TABLE IF NOT EXISTS users (
- id INT PRIMARY KEY, name VARCHAR(80) NOT NULL, email VARCHAR(254) NOT NULL UNIQUE, password_hash VARCHAR(200) NOT NULL
+ id INT PRIMARY KEY, name VARCHAR(80) NOT NULL, email VARCHAR(254) NOT NULL UNIQUE, password_hash VARCHAR(200) NOT NULL,
+ phone VARCHAR(30)
+);
+CREATE TABLE IF NOT EXISTS Staff (
+ staff_id INT PRIMARY KEY, role VARCHAR(30) NOT NULL DEFAULT 'staff',
+ FOREIGN KEY (staff_id) REFERENCES users(id)
 );
 CREATE TABLE IF NOT EXISTS cafe_staff (
  user_id INT NOT NULL, cafe_id INT NOT NULL, PRIMARY KEY (user_id,cafe_id),
@@ -51,4 +56,11 @@ CREATE TABLE IF NOT EXISTS payments (
  amount INT NOT NULL, method VARCHAR(20) NOT NULL, status VARCHAR(20) NOT NULL,
  UNIQUE KEY confirmation (user_id,confirmation_id),
  FOREIGN KEY (order_id) REFERENCES orders(id), FOREIGN KEY (user_id) REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS Queue (
+ queue_id INT PRIMARY KEY, order_id INT NOT NULL UNIQUE, cafe_id INT NOT NULL,
+ queue_number INT NOT NULL, queue_date DATE NOT NULL, status ENUM('Waiting','Preparing','Ready','Done') NOT NULL,
+ UNIQUE KEY daily_queue (cafe_id,queue_date,queue_number),
+ CONSTRAINT queue_order_fk FOREIGN KEY (order_id) REFERENCES orders(id),
+ FOREIGN KEY (cafe_id) REFERENCES cafes(id)
 );
